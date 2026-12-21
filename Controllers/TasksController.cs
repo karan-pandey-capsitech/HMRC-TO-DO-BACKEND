@@ -4,12 +4,16 @@ using MongoDB.Driver;
 using TeamTasks.Api.Data;
 using TeamTasks.Api.Dtos;
 using TeamTasks.Api.Models;
-
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
 [Route("api/tasks")]
+[Authorize]
 public class TasksController : ControllerBase
+
+
 {
     private readonly MongoDbContext _db;
 
@@ -18,24 +22,40 @@ public class TasksController : ControllerBase
         _db = db;
     }
 
+
+    private string GetUserId()
+    {
+        return User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? throw new InvalidOperationException("User id is missing from the token.");
+    }
+
+    private bool IsAdmin()
+    {
+        return User.IsInRole("Admin");
+    }
+
+    private bool CanAccess(TaskItem task)
+    {
+        return IsAdmin() || task.OwnerId == GetUserId();
+    }
+
+
     [HttpPost]
     public async Task<ActionResult<TaskResponse>> Create(CreateTaskRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
         {
             return BadRequest("Title is required.");
-        }
-
-        var task = new TaskItem
+        } 
+          var task = new TaskItem
         {
             Id = ObjectId.GenerateNewId().ToString(),
             Title = request.Title.Trim(),
-            OwnerId = "000000000000000000000001",
+            OwnerId = GetUserId(),
             IsCompleted = false
         };
-
         await _db.Tasks.InsertOneAsync(task, cancellationToken: cancellationToken);
-
+        
         var response = new TaskResponse
         {
             Id = task.Id,
@@ -50,8 +70,13 @@ public class TasksController : ControllerBase
    [HttpGet]
     public async Task<ActionResult<List<TaskResponse>>> GetAll(CancellationToken cancellationToken)
     {
-        var tasks = await _db.Tasks
-            .Find(_ => true)
+         
+          var filter = IsAdmin()
+            ? Builders<TaskItem>.Filter.Empty
+            : Builders<TaskItem>.Filter.Eq(t => t.OwnerId, GetUserId());
+
+            var tasks = await _db.Tasks
+            .Find(filter)
             .ToListAsync(cancellationToken);
 
         var response = tasks.Select(task => new TaskResponse

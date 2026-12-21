@@ -5,10 +5,12 @@ using TeamTasks.Api.Data;
 using TeamTasks.Api.Dtos;
 using TeamTasks.Api.Models;
 using TeamTasks.Api.Services; 
+using Microsoft.AspNetCore.Authorization;
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
+[AllowAnonymous]
 public class AuthController : ControllerBase
 {
     private readonly MongoDbContext _db;
