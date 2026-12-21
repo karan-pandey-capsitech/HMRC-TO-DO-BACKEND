@@ -1,0 +1,40 @@
+using MongoDB.Bson;
+using MongoDB.Driver;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration["Mongo:ConnectionString"];
+var databaseName = builder.Configuration["Mongo:DatabaseName"];
+
+if (string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(databaseName))
+{
+    throw new InvalidOperationException("Mongo settings are missing from appsettings.json.");
+}
+
+builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(connectionString));
+
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+var app = builder.Build();
+
+var client = app.Services.GetRequiredService<IMongoClient>();
+await client.GetDatabase(databaseName)
+    .RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1));
+
+app.Logger.LogInformation("MongoDB connection successful.");
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();
