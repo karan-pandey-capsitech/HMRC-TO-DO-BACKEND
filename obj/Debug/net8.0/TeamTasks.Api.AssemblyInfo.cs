@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TeamTasks.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ce0f3e24d596ce48b45437af12e348918d135dab")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+cf5914a851e4cdc9e8999c0c1dd6ae142ca5eda6")]
 [assembly: System.Reflection.AssemblyProductAttribute("TeamTasks.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TeamTasks.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
