@@ -12,6 +12,7 @@ out/
 *.sln.docstates
 
 # Secrets and local settings
+appsettings.Secrets.json
 appsettings.*.local.json
 secrets.json
 .env

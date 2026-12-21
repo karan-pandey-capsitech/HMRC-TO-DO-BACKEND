@@ -9,12 +9,14 @@ using TeamTasks.Api.Services;
 using TeamTasks.Api.Options;
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
+
 var connectionString = builder.Configuration["Mongo:ConnectionString"];
 var databaseName = builder.Configuration["Mongo:DatabaseName"];
 
 if (string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(databaseName))
 {
-    throw new InvalidOperationException("Mongo settings are missing from appsettings.json.");
+    throw new InvalidOperationException("Mongo settings are missing. Add them to appsettings.Secrets.json or environment variables.");
 }
 
 builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(connectionString));
@@ -27,6 +29,11 @@ builder.Services.AddSingleton<TokenService>();
 
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
     ?? throw new InvalidOperationException("Jwt settings are missing.");
+
+if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
+{
+    throw new InvalidOperationException("Jwt:Key is missing or shorter than 32 characters. Add it to appsettings.Secrets.json.");
+}
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

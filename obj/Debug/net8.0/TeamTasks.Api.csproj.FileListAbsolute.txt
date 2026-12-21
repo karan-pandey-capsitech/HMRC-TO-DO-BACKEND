@@ -59,3 +59,4 @@ C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.
 C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
 C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\Microsoft.IdentityModel.Tokens.dll
 C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\System.IdentityModel.Tokens.Jwt.dll
+C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\appsettings.Secrets.json
