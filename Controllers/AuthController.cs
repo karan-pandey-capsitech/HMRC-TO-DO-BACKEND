@@ -4,8 +4,7 @@ using MongoDB.Driver;
 using TeamTasks.Api.Data;
 using TeamTasks.Api.Dtos;
 using TeamTasks.Api.Models;
-using TeamTasks.Api.Services;
-
+using TeamTasks.Api.Services; 
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
@@ -14,11 +13,15 @@ public class AuthController : ControllerBase
 {
     private readonly MongoDbContext _db;
     private readonly PasswordService _passwordService;
-
-    public AuthController(MongoDbContext db, PasswordService passwordService)
+   private readonly TokenService _tokenService;
+    public AuthController(
+        MongoDbContext db,
+        PasswordService passwordService,
+        TokenService tokenService)
     {
         _db = db;
         _passwordService = passwordService;
+         _tokenService = tokenService;
     }
 
     [HttpPost("register")]
@@ -57,10 +60,11 @@ public class AuthController : ControllerBase
             UserId = user.Id,
             Email = user.Email,
             Role = user.Role,
-            Token = string.Empty
+            Token = _tokenService.CreateToken(user)
         };
 
         return Ok(response);
+        
     }
 
        [HttpPost("login")]
@@ -92,7 +96,7 @@ public class AuthController : ControllerBase
             UserId = user.Id,
             Email = user.Email,
             Role = user.Role,
-            Token = string.Empty
+            Token = _tokenService.CreateToken(user)
         };
 
         return Ok(response);

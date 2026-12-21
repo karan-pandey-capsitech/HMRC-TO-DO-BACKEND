@@ -51,3 +51,11 @@ C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\obj\Debug\net8.
 C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\obj\Debug\net8.0\TeamTasks.Api.genruntimeconfig.cache
 C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\obj\Debug\net8.0\ref\TeamTasks.Api.dll
 C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\obj\Debug\net8.0\TeamTasks.Api.sourcelink.json
+C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\Microsoft.AspNetCore.Authentication.JwtBearer.dll
+C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\Microsoft.IdentityModel.Abstractions.dll
+C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\Microsoft.IdentityModel.JsonWebTokens.dll
+C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\Microsoft.IdentityModel.Logging.dll
+C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\Microsoft.IdentityModel.Protocols.dll
+C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
+C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\Microsoft.IdentityModel.Tokens.dll
+C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\bin\Debug\net8.0\System.IdentityModel.Tokens.Jwt.dll

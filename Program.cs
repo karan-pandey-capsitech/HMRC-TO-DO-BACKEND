@@ -2,7 +2,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using TeamTasks.Api.Data;
 using TeamTasks.Api.Services;
-
+using TeamTasks.Api.Options;
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration["Mongo:ConnectionString"];
@@ -16,6 +16,9 @@ if (string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(dat
 builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(connectionString));
 builder.Services.AddSingleton<MongoDbContext>();
 builder.Services.AddSingleton<PasswordService>();
+
+builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
+builder.Services.AddSingleton<TokenService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

@@ -1,0 +1,30 @@
+# Build output
+bin/
+obj/
+out/
+
+# Visual Studio / Cursor / Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Secrets and local settings
+appsettings.*.local.json
+secrets.json
+.env
+.env.*
+*.pfx
+*.key
+
+# Logs and OS junk
+*.log
+logs/
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Uploaded files, when we add file upload later
+uploads/
