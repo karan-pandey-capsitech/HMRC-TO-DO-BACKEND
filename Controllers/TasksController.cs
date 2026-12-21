@@ -10,7 +10,7 @@ namespace TeamTasks.Api.Controllers;
 
 [ApiController]
 [Route("api/tasks")]
-[Authorize]
+[Authorize(Policy = "AuthenticatedUser")]
 public class TasksController : ControllerBase
 
 
@@ -90,7 +90,7 @@ public class TasksController : ControllerBase
         return Ok(response);
     }
 
-        [HttpGet("{id}")]
+         [HttpGet("{id}")]
     public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationToken cancellationToken)
     {
         var task = await _db.Tasks
@@ -102,6 +102,11 @@ public class TasksController : ControllerBase
             return NotFound("Task not found.");
         }
 
+        if (!CanAccess(task))
+        {
+            return Forbid();
+        }
+
         var response = new TaskResponse
         {
             Id = task.Id,
@@ -113,21 +118,39 @@ public class TasksController : ControllerBase
         return Ok(response);
     }
 
-    [HttpPut("{id}")]
-    public async Task<ActionResult<TaskResponse>> UpdateById(string id, UpdateTaskRequest request)
+     [HttpPut("{id}")]
+    public async Task<ActionResult<TaskResponse>> UpdateById(
+        string id,
+        UpdateTaskRequest request,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
         {
             return BadRequest("Title is required.");
         }
 
-        var task = await _db.Tasks.Find(t => t.Id == id).FirstOrDefaultAsync();
+        var task = await _db.Tasks
+            .Find(t => t.Id == id)
+            .FirstOrDefaultAsync(cancellationToken);
+
         if (task == null)
         {
             return NotFound("Task not found.");
         }
+
+        if (!CanAccess(task))
+        {
+            return Forbid();
+        }
+
         task.Title = request.Title.Trim();
-        await _db.Tasks.ReplaceOneAsync(t => t.Id == id, task);
+        task.IsCompleted = request.IsCompleted;
+
+        await _db.Tasks.ReplaceOneAsync(
+            t => t.Id == id,
+            task,
+            cancellationToken: cancellationToken);
+
         var response = new TaskResponse
         {
             Id = task.Id,
@@ -135,21 +158,29 @@ public class TasksController : ControllerBase
             OwnerId = task.OwnerId,
             IsCompleted = task.IsCompleted
         };
+
         return Ok(response);
     }
 
-    [HttpDelete("{id}")]
-    public async Task<ActionResult<TaskResponse>> DeleteById(string id)
+       [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteById(string id, CancellationToken cancellationToken)
     {
-      
+        var task = await _db.Tasks
+            .Find(t => t.Id == id)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        var result = await _db.Tasks.DeleteOneAsync(t => t.Id == id);
-        if (result.DeletedCount == 0)
+        if (task == null)
         {
-            return NotFound();
+            return NotFound("Task not found.");
         }
+
+        if (!CanAccess(task))
+        {
+            return Forbid();
+        }
+
+        await _db.Tasks.DeleteOneAsync(t => t.Id == id, cancellationToken);
         return NoContent();
-        
     }
 
 }

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using TeamTasks.Api.Models;
 using TeamTasks.Api.Data;
 using TeamTasks.Api.Services;
 using TeamTasks.Api.Options;
@@ -43,7 +44,14 @@ builder.Services
             ClockSkew = TimeSpan.Zero
         };
     });
+    builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireRole("Admin"));
 
+    options.AddPolicy("AuthenticatedUser", policy =>
+        policy.RequireAuthenticatedUser());
+});
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -81,6 +89,34 @@ await client.GetDatabase(databaseName)
     .RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1));
 
 app.Logger.LogInformation("MongoDB connection successful.");
+
+
+var mongo = app.Services.GetRequiredService<MongoDbContext>();
+var passwordService = app.Services.GetRequiredService<PasswordService>();
+var adminEmail = builder.Configuration["Admin:Email"]?.Trim().ToLowerInvariant();
+var adminPassword = builder.Configuration["Admin:Password"];
+
+if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
+{
+    var existingAdmin = await mongo.Users
+        .Find(u => u.Email == adminEmail)
+        .FirstOrDefaultAsync();
+
+    if (existingAdmin == null)
+    {
+        var admin = new AppUser
+        {
+            Id = ObjectId.GenerateNewId().ToString(),
+            Email = adminEmail,
+            Role = "Admin",
+            CreatedAt = DateTime.UtcNow
+        };
+
+        admin.PasswordHash = passwordService.Hash(admin, adminPassword);
+        await mongo.Users.InsertOneAsync(admin);
+        app.Logger.LogInformation("Admin user created.");
+    }
+}
 
 if (app.Environment.IsDevelopment())
 {
