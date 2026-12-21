@@ -1,5 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
+using TeamTasks.Api.Data;
+using TeamTasks.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,14 +14,16 @@ if (string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(dat
 }
 
 builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(connectionString));
+builder.Services.AddSingleton<MongoDbContext>();
+builder.Services.AddSingleton<PasswordService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-var app = builder.Build();
+var app = builder.Build(); 
 
-var client = app.Services.GetRequiredService<IMongoClient>();
+    var client = app.Services.GetRequiredService<IMongoClient>();
 await client.GetDatabase(databaseName)
     .RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1));
 

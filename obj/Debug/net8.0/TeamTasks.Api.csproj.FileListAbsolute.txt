@@ -50,3 +50,4 @@ C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\obj\Debug\net8.
 C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\obj\Debug\net8.0\TeamTasks.Api.pdb
 C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\obj\Debug\net8.0\TeamTasks.Api.genruntimeconfig.cache
 C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\obj\Debug\net8.0\ref\TeamTasks.Api.dll
+C:\Users\CT_USER\Desktop\Karan-Capsitech\To-do-app\TeamTasks.Api\obj\Debug\net8.0\TeamTasks.Api.sourcelink.json
