@@ -67,56 +67,115 @@ public class TasksController : ControllerBase
         return CreatedAtAction(nameof(Create), new { id = task.Id }, response);
     }
 
-   [HttpGet]
-    public async Task<ActionResult<List<TaskResponse>>> GetAll(CancellationToken cancellationToken)
+ [HttpGet]
+public async Task<ActionResult<PagedResponse<TaskResponse>>> GetAll(
+    [FromQuery] TaskQueryRequest query,
+    CancellationToken cancellationToken)
+{
+    if (query.Page < 1)
     {
-         
-          var filter = IsAdmin()
-            ? Builders<TaskItem>.Filter.Empty
-            : Builders<TaskItem>.Filter.Eq(t => t.OwnerId, GetUserId());
-
-            var tasks = await _db.Tasks
-            .Find(filter)
-            .ToListAsync(cancellationToken);
-
-        var response = tasks.Select(task => new TaskResponse
-        {
-            Id = task.Id,
-            Title = task.Title,
-            OwnerId = task.OwnerId,
-            IsCompleted = task.IsCompleted
-        }).ToList();
-
-        return Ok(response);
+        query.Page = 1;
     }
 
-         [HttpGet("{id}")]
-    public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationToken cancellationToken)
+    if (query.PageSize < 1)
     {
-        var task = await _db.Tasks
-            .Find(t => t.Id == id)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (task == null)
-        {
-            return NotFound("Task not found.");
-        }
-
-        if (!CanAccess(task))
-        {
-            return Forbid();
-        }
-
-        var response = new TaskResponse
-        {
-            Id = task.Id,
-            Title = task.Title,
-            OwnerId = task.OwnerId,
-            IsCompleted = task.IsCompleted
-        };
-
-        return Ok(response);
+        query.PageSize = 10;
     }
+
+    if (query.PageSize > 50)
+    {
+        query.PageSize = 50;
+    }
+
+     var filter = IsAdmin()
+        ? Builders<TaskItem>.Filter.Empty
+        : Builders<TaskItem>.Filter.Eq(t => t.OwnerId, GetUserId());
+
+    if (!string.IsNullOrWhiteSpace(query.Search))
+    {
+        var searchFilter = Builders<TaskItem>.Filter.Regex(
+            t => t.Title,
+            new MongoDB.Bson.BsonRegularExpression(query.Search.Trim(), "i"));
+
+        filter = Builders<TaskItem>.Filter.And(filter, searchFilter);
+    }
+
+    if (query.IsCompleted != null)
+    {
+        var completedFilter = Builders<TaskItem>.Filter.Eq(t => t.IsCompleted, query.IsCompleted.Value);
+        filter = Builders<TaskItem>.Filter.And(filter, completedFilter);
+    }
+
+    var totalCount = (int)await _db.Tasks.CountDocumentsAsync(filter, cancellationToken: cancellationToken);
+    var sortBy = (query.SortBy ?? "title").Trim().ToLowerInvariant();
+    var descending = string.Equals(query.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
+
+    var sort = sortBy == "iscompleted"
+        ? (descending
+            ? Builders<TaskItem>.Sort.Descending(t => t.IsCompleted)
+            : Builders<TaskItem>.Sort.Ascending(t => t.IsCompleted))
+        : (descending
+            ? Builders<TaskItem>.Sort.Descending(t => t.Title)
+            : Builders<TaskItem>.Sort.Ascending(t => t.Title));
+    var tasks = await _db.Tasks
+        .Find(filter)
+        .Sort(sort)
+        .Skip((query.Page - 1) * query.PageSize)
+        .Limit(query.PageSize)
+        .ToListAsync(cancellationToken);
+
+    var items = tasks.Select(task => new TaskResponse
+    {
+        Id = task.Id,
+        Title = task.Title,
+        OwnerId = task.OwnerId,
+        IsCompleted = task.IsCompleted
+    }).ToList();
+
+    var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+
+    var response = new PagedResponse<TaskResponse>
+    {
+        Items = items,
+        Page = query.Page,
+        PageSize = query.PageSize,
+        TotalCount = totalCount,
+        TotalPages = totalPages
+    };
+
+    return Ok(response);
+}
+
+     [HttpGet("{id}")]
+public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationToken cancellationToken)
+{
+
+
+    
+    var task = await _db.Tasks
+        .Find(t => t.Id == id)
+        .FirstOrDefaultAsync(cancellationToken);
+
+    if (task == null)
+    {
+        return NotFound("Task not found.");
+    }
+
+    if (!CanAccess(task))
+    {
+        return Forbid();
+    }
+
+    var response = new TaskResponse
+    {
+        Id = task.Id,
+        Title = task.Title,
+        OwnerId = task.OwnerId,
+        IsCompleted = task.IsCompleted
+    };
+
+    return Ok(response);
+}
 
      [HttpPut("{id}")]
     public async Task<ActionResult<TaskResponse>> UpdateById(
