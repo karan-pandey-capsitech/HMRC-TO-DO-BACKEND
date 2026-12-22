@@ -1,3 +1,4 @@
+using TeamTasks.Api.HealthChecks;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -7,8 +8,18 @@ using TeamTasks.Api.Models;
 using TeamTasks.Api.Data;
 using TeamTasks.Api.Services;
 using TeamTasks.Api.Options;
-var builder = WebApplication.CreateBuilder(args);
+using Microsoft.AspNetCore.Mvc;
+using TeamTasks.Api.Dtos;
+using Serilog; 
+using System.Text.Json;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
+var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseSerilog((context, services, configuration) =>
+configuration.ReadFrom.Configuration(context.Configuration));
+ 
 builder.Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
 
 var connectionString = builder.Configuration["Mongo:ConnectionString"];
@@ -59,7 +70,38 @@ builder.Services
     options.AddPolicy("AuthenticatedUser", policy =>
         policy.RequireAuthenticatedUser());
 });
-builder.Services.AddControllers();
+
+builder.Services.AddHealthChecks()
+    .AddCheck<MongoDbHealthCheck>("mongodb");
+
+
+    builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddFixedWindowLimiter("auth", limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 10;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueLimit = 0;
+    });
+});
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var message = context.ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault() ?? "Validation failed.";
+
+            return new BadRequestObjectResult(new ApiErrorResponse
+            {
+                Message = message
+            });
+        };
+    });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -90,6 +132,8 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build(); 
+
+app.UseSerilogRequestLogging();
 
     var client = app.Services.GetRequiredService<IMongoClient>();
 await client.GetDatabase(databaseName)
@@ -132,9 +176,29 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
 
+        var response = new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.Select(entry => new
+            {
+                name = entry.Key,
+                status = entry.Value.Status.ToString(),
+                description = entry.Value.Description
+            })
+        };
+
+        await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+    }
+});
 app.Run();

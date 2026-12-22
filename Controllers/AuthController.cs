@@ -6,16 +6,18 @@ using TeamTasks.Api.Dtos;
 using TeamTasks.Api.Models;
 using TeamTasks.Api.Services; 
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
 [AllowAnonymous]
-public class AuthController : ControllerBase
+[EnableRateLimiting("auth")]
+public class AuthController : ControllerBase 
 {
     private readonly MongoDbContext _db;
     private readonly PasswordService _passwordService;
-   private readonly TokenService _tokenService;
+    private readonly TokenService _tokenService;
     public AuthController(
         MongoDbContext db,
         PasswordService passwordService,
@@ -48,7 +50,7 @@ public class AuthController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
         {
-            return BadRequest("Email and password are required.");
+            return BadRequest(new ApiErrorResponse { Message = "Email and password are required." });
         }
 
         var email = request.Email.Trim().ToLowerInvariant();
@@ -59,7 +61,7 @@ public class AuthController : ControllerBase
 
         if (existing != null)
         {
-            return Conflict("Email is already registered.");
+            return Conflict(new ApiErrorResponse { Message = "Email is already registered." });
         }
 
         var user = new AppUser
@@ -92,7 +94,7 @@ public class AuthController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
         {
-            return BadRequest("Email and password are required.");
+            return BadRequest(new ApiErrorResponse { Message = "Email and password are required." });
         }
 
         var email = request.Email.Trim().ToLowerInvariant();
@@ -103,12 +105,12 @@ public class AuthController : ControllerBase
 
         if (user == null)
         {
-            return Unauthorized("Invalid email or password.");
+            return Unauthorized(new ApiErrorResponse { Message = "Invalid email or password." });
         }
 
         if (!_passwordService.Verify(user, request.Password))
         {
-            return Unauthorized("Invalid email or password.");
+            return Unauthorized(new ApiErrorResponse { Message = "Invalid email or password." });
         }
 
         var response = new AuthResponse
@@ -128,7 +130,7 @@ public class AuthController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
         {
-            return BadRequest("Refresh token is required.");
+            return BadRequest(new ApiErrorResponse { Message = "Refresh token is required." });
         }
 
         var tokenHash = _tokenService.HashRefreshToken(request.RefreshToken);
@@ -139,7 +141,7 @@ public class AuthController : ControllerBase
 
         if (stored == null || stored.RevokedAt != null || stored.ExpiresAt <= DateTime.UtcNow)
         {
-            return Unauthorized("Invalid refresh token.");
+            return Unauthorized(new ApiErrorResponse { Message = "Invalid refresh token." });
         }
 
         var user = await _db.Users
@@ -148,7 +150,7 @@ public class AuthController : ControllerBase
 
         if (user == null)
         {
-            return Unauthorized("Invalid refresh token.");
+            return Unauthorized(new ApiErrorResponse { Message = "Invalid refresh token." });
         }
 
         stored.RevokedAt = DateTime.UtcNow;
@@ -175,7 +177,7 @@ public async Task<IActionResult> Logout(RefreshTokenRequest request, Cancellatio
 {
     if (string.IsNullOrWhiteSpace(request.RefreshToken))
     {
-        return BadRequest("Refresh token is required.");
+        return BadRequest(new ApiErrorResponse { Message = "Refresh token is required." });
     }
 
     var tokenHash = _tokenService.HashRefreshToken(request.RefreshToken);

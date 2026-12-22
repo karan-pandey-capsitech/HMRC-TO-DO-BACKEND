@@ -45,7 +45,7 @@ public class TasksController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.Title))
         {
-            return BadRequest("Title is required.");
+            return BadRequest(new ApiErrorResponse { Message = "Title is required." });
         } 
           var task = new TaskItem
         {
@@ -158,12 +158,12 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
 
     if (task == null)
     {
-        return NotFound("Task not found.");
+        return NotFound(new ApiErrorResponse { Message = "Task not found." });
     }
 
     if (!CanAccess(task))
     {
-        return Forbid();
+        return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse { Message = "You cannot access this task." });
     }
 
     var response = new TaskResponse
@@ -185,7 +185,7 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
     {
         if (string.IsNullOrWhiteSpace(request.Title))
         {
-            return BadRequest("Title is required.");
+            return BadRequest(new ApiErrorResponse { Message = "Title is required." });
         }
 
         var task = await _db.Tasks
@@ -194,12 +194,12 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
 
         if (task == null)
         {
-            return NotFound("Task not found.");
+            return NotFound(new ApiErrorResponse { Message = "Task not found." });
         }
 
         if (!CanAccess(task))
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse { Message = "You cannot access this task." });
         }
 
         task.Title = request.Title.Trim();
@@ -230,12 +230,12 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
 
         if (task == null)
         {
-            return NotFound("Task not found.");
+            return NotFound(new ApiErrorResponse { Message = "Task not found." });
         }
 
         if (!CanAccess(task))
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse { Message = "You cannot access this task." });
         }
 
         await _db.Tasks.DeleteOneAsync(t => t.Id == id, cancellationToken);
