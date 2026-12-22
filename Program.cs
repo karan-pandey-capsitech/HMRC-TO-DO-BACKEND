@@ -40,6 +40,7 @@ builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<TokenService>();
+builder.Services.AddHostedService<RefreshTokenCleanupService>();
 
 
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()

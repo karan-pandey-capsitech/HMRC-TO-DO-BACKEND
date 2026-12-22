@@ -232,7 +232,7 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
             task,
             cancellationToken: cancellationToken);
            _cache.Remove($"task:{id}");
-                   await _hub.Clients.All.SendAsync("TaskUpdated", task.Id, task.Title, cancellationToken);
+           await _hub.Clients.All.SendAsync("TaskUpdated", task.Id, task.Title, cancellationToken);
         var response = new TaskResponse
         {
             Id = task.Id,
