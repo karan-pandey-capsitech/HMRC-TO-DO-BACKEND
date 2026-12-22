@@ -1,14 +1,15 @@
+using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 using TeamTasks.Api.Models;
+using TeamTasks.Api.Options;
 
 namespace TeamTasks.Api.Data;
 
 public class MongoDbContext
 {
-    public MongoDbContext(IMongoClient client, IConfiguration configuration)
+    public MongoDbContext(IMongoClient client, IOptions<MongoOptions> mongoOptions)
     {
-        var databaseName = configuration["Mongo:DatabaseName"];
-        var database = client.GetDatabase(databaseName);
+        var database = client.GetDatabase(mongoOptions.Value.DatabaseName);
         Tasks = database.GetCollection<TaskItem>("tasks");
         Users = database.GetCollection<AppUser>("users");
         RefreshTokens = database.GetCollection<RefreshToken>("refreshTokens");

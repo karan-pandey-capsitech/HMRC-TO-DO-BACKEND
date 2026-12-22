@@ -1,18 +1,20 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using TeamTasks.Api.Options;
 
 namespace TeamTasks.Api.HealthChecks;
 
 public class MongoDbHealthCheck : IHealthCheck
 {
     private readonly IMongoClient _client;
-    private readonly IConfiguration _configuration;
+    private readonly MongoOptions _mongoOptions;
 
-    public MongoDbHealthCheck(IMongoClient client, IConfiguration configuration)
+    public MongoDbHealthCheck(IMongoClient client, IOptions<MongoOptions> mongoOptions)
     {
         _client = client;
-        _configuration = configuration;
+        _mongoOptions = mongoOptions.Value;
     }
 
     public async Task<HealthCheckResult> CheckHealthAsync(
@@ -21,8 +23,7 @@ public class MongoDbHealthCheck : IHealthCheck
     {
         try
         {
-            var databaseName = _configuration["Mongo:DatabaseName"];
-            var database = _client.GetDatabase(databaseName);
+            var database = _client.GetDatabase(_mongoOptions.DatabaseName);
 
             await database.RunCommandAsync<BsonDocument>(
                 new BsonDocument("ping", 1),

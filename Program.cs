@@ -21,16 +21,17 @@ builder.Host.UseSerilog((context, services, configuration) =>
 configuration.ReadFrom.Configuration(context.Configuration));
  
 builder.Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
+builder.Services.Configure<MongoOptions>(builder.Configuration.GetSection("Mongo"));
 
-var connectionString = builder.Configuration["Mongo:ConnectionString"];
-var databaseName = builder.Configuration["Mongo:DatabaseName"];
+var mongoOptions = builder.Configuration.GetSection("Mongo").Get<MongoOptions>()
+    ?? throw new InvalidOperationException("Mongo settings are missing.");
 
-if (string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(databaseName))
+if (string.IsNullOrWhiteSpace(mongoOptions.ConnectionString) || string.IsNullOrWhiteSpace(mongoOptions.DatabaseName))
 {
     throw new InvalidOperationException("Mongo settings are missing. Add them to appsettings.Secrets.json or environment variables.");
 }
 
-builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(connectionString));
+builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(mongoOptions.ConnectionString));
 builder.Services.AddSingleton<MongoDbContext>();
 builder.Services.AddSingleton<PasswordService>();
 
@@ -136,7 +137,7 @@ var app = builder.Build();
 app.UseSerilogRequestLogging();
 
     var client = app.Services.GetRequiredService<IMongoClient>();
-await client.GetDatabase(databaseName)
+await client.GetDatabase(mongoOptions.DatabaseName)
     .RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1));
 
 app.Logger.LogInformation("MongoDB connection successful.");
