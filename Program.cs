@@ -75,6 +75,7 @@ builder.Services
 builder.Services.AddHealthChecks()
     .AddCheck<MongoDbHealthCheck>("mongodb");
 
+builder.Services.AddMemoryCache();
 
     builder.Services.AddRateLimiter(options =>
 {

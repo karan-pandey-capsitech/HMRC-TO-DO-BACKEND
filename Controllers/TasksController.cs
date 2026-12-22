@@ -6,6 +6,7 @@ using TeamTasks.Api.Dtos;
 using TeamTasks.Api.Models;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
+using Microsoft.Extensions.Caching.Memory;
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
@@ -15,13 +16,16 @@ public class TasksController : ControllerBase
 
 
 {
-    private readonly MongoDbContext _db;
+private readonly MongoDbContext _db;
+private readonly IMemoryCache _cache;
+private readonly IWebHostEnvironment _environment;
 
-    public TasksController(MongoDbContext db)
-    {
-        _db = db;
-    }
-
+public TasksController(MongoDbContext db, IMemoryCache cache, IWebHostEnvironment environment)
+{
+    _db = db;
+    _cache = cache;
+    _environment = environment;
+}
 
     private string GetUserId()
     {
@@ -146,12 +150,21 @@ public async Task<ActionResult<PagedResponse<TaskResponse>>> GetAll(
     return Ok(response);
 }
 
-     [HttpGet("{id}")]
+ [HttpGet("{id}")]
 public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationToken cancellationToken)
 {
+    var cacheKey = $"task:{id}";
 
+    if (_cache.TryGetValue(cacheKey, out TaskResponse? cachedResponse) && cachedResponse is not null)
+    {
+        if (!IsAdmin() && cachedResponse.OwnerId != GetUserId())
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse { Message = "You cannot access this task." });
+        }
 
-    
+        return Ok(cachedResponse);
+    }
+
     var task = await _db.Tasks
         .Find(t => t.Id == id)
         .FirstOrDefaultAsync(cancellationToken);
@@ -173,6 +186,8 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
         OwnerId = task.OwnerId,
         IsCompleted = task.IsCompleted
     };
+
+    _cache.Set(cacheKey, response, TimeSpan.FromSeconds(30));
 
     return Ok(response);
 }
@@ -209,7 +224,7 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
             t => t.Id == id,
             task,
             cancellationToken: cancellationToken);
-
+           _cache.Remove($"task:{id}");
         var response = new TaskResponse
         {
             Id = task.Id,
@@ -238,7 +253,24 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
             return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse { Message = "You cannot access this task." });
         }
 
+           var attachments = await _db.Attachments
+            .Find(a => a.TaskId == id)
+            .ToListAsync(cancellationToken);
+
+        var uploadsFolder = Path.Combine(_environment.ContentRootPath, "uploads");
+
+        foreach (var attachment in attachments)
+        {
+            var storedPath = Path.Combine(uploadsFolder, attachment.StoredFileName);
+            if (System.IO.File.Exists(storedPath))
+            {
+                System.IO.File.Delete(storedPath);
+            }
+        }
+
+        await _db.Attachments.DeleteManyAsync(a => a.TaskId == id, cancellationToken);
         await _db.Tasks.DeleteOneAsync(t => t.Id == id, cancellationToken);
+        _cache.Remove($"task:{id}");
         return NoContent();
     }
 
