@@ -7,11 +7,12 @@ using TeamTasks.Api.Models;
 using TeamTasks.Api.Services; 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-[AllowAnonymous]
 [EnableRateLimiting("auth")]
 public class AuthController : ControllerBase 
 {
@@ -49,6 +50,7 @@ public class AuthController : ControllerBase
         return refreshToken;
     }
 
+    [AllowAnonymous]
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
@@ -94,7 +96,8 @@ public class AuthController : ControllerBase
         
     }
 
-       [HttpPost("login")]
+    [AllowAnonymous]
+    [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
@@ -130,7 +133,8 @@ public class AuthController : ControllerBase
         return Ok(response);
     }
 
-        [HttpPost("refresh")]
+    [AllowAnonymous]
+    [HttpPost("refresh")]
     public async Task<ActionResult<AuthResponse>> Refresh(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
@@ -177,7 +181,8 @@ public class AuthController : ControllerBase
         return Ok(response);
     }
 
-   [HttpPost("logout")]
+    [Authorize]
+    [HttpPost("logout")]
 public async Task<IActionResult> Logout(RefreshTokenRequest request, CancellationToken cancellationToken)
 {
     if (string.IsNullOrWhiteSpace(request.RefreshToken))
@@ -198,6 +203,34 @@ public async Task<IActionResult> Logout(RefreshTokenRequest request, Cancellatio
             t => t.Id == stored.Id,
             stored,
             cancellationToken: cancellationToken);
+    }
+
+    var jti = User.FindFirstValue(JwtRegisteredClaimNames.Jti);
+    if (!string.IsNullOrWhiteSpace(jti))
+    {
+        var alreadyRevoked = await _db.RevokedAccessTokens
+            .Find(t => t.Jti == jti)
+            .AnyAsync(cancellationToken);
+
+        if (!alreadyRevoked)
+        {
+            var expiresAt = DateTime.UtcNow.AddMinutes(15);
+            var expClaim = User.FindFirstValue(JwtRegisteredClaimNames.Exp);
+            if (long.TryParse(expClaim, out var expSeconds))
+            {
+                expiresAt = DateTimeOffset.FromUnixTimeSeconds(expSeconds).UtcDateTime;
+            }
+
+            await _db.RevokedAccessTokens.InsertOneAsync(
+                new RevokedAccessToken
+                {
+                    Id = ObjectId.GenerateNewId().ToString(),
+                    Jti = jti,
+                    ExpiresAt = expiresAt,
+                    RevokedAt = DateTime.UtcNow
+                },
+                cancellationToken: cancellationToken);
+        }
     }
 
     var response = new AuthLogoutResponse

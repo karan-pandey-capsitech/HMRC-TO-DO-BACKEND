@@ -2,6 +2,7 @@ using TeamTasks.Api.HealthChecks;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using TeamTasks.Api.Models;
@@ -81,6 +82,25 @@ builder.Services
                 }
 
                 return Task.CompletedTask;
+            },
+            OnTokenValidated = async context =>
+            {
+                var jti = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
+                if (string.IsNullOrWhiteSpace(jti))
+                {
+                    context.Fail("Access token is missing jti.");
+                    return;
+                }
+
+                var db = context.HttpContext.RequestServices.GetRequiredService<MongoDbContext>();
+                var revoked = await db.RevokedAccessTokens
+                    .Find(t => t.Jti == jti && t.ExpiresAt > DateTime.UtcNow)
+                    .AnyAsync();
+
+                if (revoked)
+                {
+                    context.Fail("Access token has been revoked.");
+                }
             }
         };
     });

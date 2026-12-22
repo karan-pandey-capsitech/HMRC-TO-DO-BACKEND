@@ -14,10 +14,12 @@ public class MongoDbContext
         Users = database.GetCollection<AppUser>("users");
         RefreshTokens = database.GetCollection<RefreshToken>("refreshTokens");
         Attachments = database.GetCollection<Attachment>("attachments");
+        RevokedAccessTokens = database.GetCollection<RevokedAccessToken>("revokedAccessTokens");
     }
 
     public IMongoCollection<TaskItem> Tasks { get; }
     public IMongoCollection<AppUser> Users { get; }
     public IMongoCollection<RefreshToken> RefreshTokens { get; }
     public IMongoCollection<Attachment> Attachments { get; }
+    public IMongoCollection<RevokedAccessToken> RevokedAccessTokens { get; }
 }

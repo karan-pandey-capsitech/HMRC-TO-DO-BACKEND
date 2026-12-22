@@ -35,6 +35,17 @@ public class RefreshTokenCleanupService : BackgroundService
                         "Deleted {Count} expired or revoked refresh tokens.",
                         result.DeletedCount);
                 }
+
+                var revokedAccessResult = await _db.RevokedAccessTokens.DeleteManyAsync(
+                    t => t.ExpiresAt <= now,
+                    stoppingToken);
+
+                if (revokedAccessResult.DeletedCount > 0)
+                {
+                    _logger.LogInformation(
+                        "Deleted {Count} expired revoked access tokens.",
+                        revokedAccessResult.DeletedCount);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
