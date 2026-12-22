@@ -7,6 +7,8 @@ using TeamTasks.Api.Models;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.AspNetCore.SignalR;
+using TeamTasks.Api.Hubs;
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
@@ -19,14 +21,19 @@ public class TasksController : ControllerBase
 private readonly MongoDbContext _db;
 private readonly IMemoryCache _cache;
 private readonly IWebHostEnvironment _environment;
+private readonly IHubContext<NotificationHub> _hub;
 
-public TasksController(MongoDbContext db, IMemoryCache cache, IWebHostEnvironment environment)
+public TasksController(
+    MongoDbContext db,
+    IMemoryCache cache,
+    IWebHostEnvironment environment,
+    IHubContext<NotificationHub> hub)
 {
     _db = db;
     _cache = cache;
     _environment = environment;
+    _hub = hub;
 }
-
     private string GetUserId()
     {
         return User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -59,7 +66,7 @@ public TasksController(MongoDbContext db, IMemoryCache cache, IWebHostEnvironmen
             IsCompleted = false
         };
         await _db.Tasks.InsertOneAsync(task, cancellationToken: cancellationToken);
-        
+        await _hub.Clients.All.SendAsync("TaskCreated", task.Id, task.Title, cancellationToken);     
         var response = new TaskResponse
         {
             Id = task.Id,
@@ -225,6 +232,7 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
             task,
             cancellationToken: cancellationToken);
            _cache.Remove($"task:{id}");
+                   await _hub.Clients.All.SendAsync("TaskUpdated", task.Id, task.Title, cancellationToken);
         var response = new TaskResponse
         {
             Id = task.Id,
@@ -271,6 +279,7 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
         await _db.Attachments.DeleteManyAsync(a => a.TaskId == id, cancellationToken);
         await _db.Tasks.DeleteOneAsync(t => t.Id == id, cancellationToken);
         _cache.Remove($"task:{id}");
+        await _hub.Clients.All.SendAsync("TaskDeleted", id, cancellationToken);
         return NoContent();
     }
 

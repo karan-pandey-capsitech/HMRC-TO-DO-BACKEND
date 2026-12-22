@@ -18,14 +18,18 @@ public class AuthController : ControllerBase
     private readonly MongoDbContext _db;
     private readonly PasswordService _passwordService;
     private readonly TokenService _tokenService;
+    private readonly EmailService _emailService;
+
     public AuthController(
         MongoDbContext db,
         PasswordService passwordService,
-        TokenService tokenService)
+        TokenService tokenService,
+        EmailService emailService)
     {
         _db = db;
         _passwordService = passwordService;
          _tokenService = tokenService;
+         _emailService = emailService;
     }
 
         private async Task<string> IssueRefreshTokenAsync(string userId, CancellationToken cancellationToken)
@@ -75,6 +79,7 @@ public class AuthController : ControllerBase
         user.PasswordHash = _passwordService.Hash(user, request.Password);
 
         await _db.Users.InsertOneAsync(user, cancellationToken: cancellationToken);
+        await _emailService.SendWelcomeEmailAsync(email, cancellationToken);
 
         var response = new AuthResponse
         {
