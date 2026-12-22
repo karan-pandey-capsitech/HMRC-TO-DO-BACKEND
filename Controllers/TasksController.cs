@@ -36,7 +36,7 @@ public class TasksController : ControllerBase
 
     private bool CanAccess(TaskItem task)
     {
-        return IsAdmin() || task.OwnerId == GetUserId();
+        return IsAdmin() || task.OwnerId == GetUserId();     
     }
 
 

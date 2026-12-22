@@ -5,11 +5,28 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using TeamTasks.Api.Models;
 using TeamTasks.Api.Options;
-
+using System.Security.Cryptography;
 namespace TeamTasks.Api.Services;
 
 public class TokenService
 {
+
+        public string CreateRefreshToken()
+    {
+        var bytes = RandomNumberGenerator.GetBytes(64);
+        return Convert.ToBase64String(bytes);
+    }
+
+    public string HashRefreshToken(string refreshToken)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken));
+        return Convert.ToBase64String(bytes);
+    }
+
+    public DateTime GetRefreshTokenExpiry()
+    {
+        return DateTime.UtcNow.AddDays(_jwtOptions.RefreshTokenDays);
+    }
     private readonly JwtOptions _jwtOptions;
 
     public TokenService(IOptions<JwtOptions> jwtOptions)

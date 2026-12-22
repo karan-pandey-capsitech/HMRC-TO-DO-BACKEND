@@ -26,6 +26,23 @@ public class AuthController : ControllerBase
          _tokenService = tokenService;
     }
 
+        private async Task<string> IssueRefreshTokenAsync(string userId, CancellationToken cancellationToken)
+    {
+        var refreshToken = _tokenService.CreateRefreshToken();
+
+        var entity = new RefreshToken
+        {
+            Id = ObjectId.GenerateNewId().ToString(),
+            UserId = userId,
+            TokenHash = _tokenService.HashRefreshToken(refreshToken),
+            ExpiresAt = _tokenService.GetRefreshTokenExpiry(),
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _db.RefreshTokens.InsertOneAsync(entity, cancellationToken: cancellationToken);
+        return refreshToken;
+    }
+
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
@@ -62,7 +79,8 @@ public class AuthController : ControllerBase
             UserId = user.Id,
             Email = user.Email,
             Role = user.Role,
-            Token = _tokenService.CreateToken(user)
+            Token = _tokenService.CreateToken(user),
+            RefreshToken = await IssueRefreshTokenAsync(user.Id, cancellationToken)
         };
 
         return Ok(response);
@@ -98,10 +116,90 @@ public class AuthController : ControllerBase
             UserId = user.Id,
             Email = user.Email,
             Role = user.Role,
-            Token = _tokenService.CreateToken(user)
+            Token = _tokenService.CreateToken(user),
+            RefreshToken = await IssueRefreshTokenAsync(user.Id, cancellationToken)
         };
 
         return Ok(response);
     }
+
+        [HttpPost("refresh")]
+    public async Task<ActionResult<AuthResponse>> Refresh(RefreshTokenRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            return BadRequest("Refresh token is required.");
+        }
+
+        var tokenHash = _tokenService.HashRefreshToken(request.RefreshToken);
+
+        var stored = await _db.RefreshTokens
+            .Find(t => t.TokenHash == tokenHash)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (stored == null || stored.RevokedAt != null || stored.ExpiresAt <= DateTime.UtcNow)
+        {
+            return Unauthorized("Invalid refresh token.");
+        }
+
+        var user = await _db.Users
+            .Find(u => u.Id == stored.UserId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (user == null)
+        {
+            return Unauthorized("Invalid refresh token.");
+        }
+
+        stored.RevokedAt = DateTime.UtcNow;
+        await _db.RefreshTokens.ReplaceOneAsync(
+            t => t.Id == stored.Id,
+            stored,
+            cancellationToken: cancellationToken);
+
+        var response = new AuthResponse
+        {
+            UserId = user.Id,
+            Email = user.Email,
+            Role = user.Role,
+            Token = _tokenService.CreateToken(user),
+            RefreshToken = await IssueRefreshTokenAsync(user.Id, cancellationToken)
+           
+        };
+
+        return Ok(response);
+    }
+
+   [HttpPost("logout")]
+public async Task<IActionResult> Logout(RefreshTokenRequest request, CancellationToken cancellationToken)
+{
+    if (string.IsNullOrWhiteSpace(request.RefreshToken))
+    {
+        return BadRequest("Refresh token is required.");
+    }
+
+    var tokenHash = _tokenService.HashRefreshToken(request.RefreshToken);
+
+    var stored = await _db.RefreshTokens
+        .Find(t => t.TokenHash == tokenHash)
+        .FirstOrDefaultAsync(cancellationToken);
+
+    if (stored != null && stored.RevokedAt == null)
+    {
+        stored.RevokedAt = DateTime.UtcNow;
+        await _db.RefreshTokens.ReplaceOneAsync(
+            t => t.Id == stored.Id,
+            stored,
+            cancellationToken: cancellationToken);
+    }
+
+    var response = new AuthLogoutResponse
+    {
+        Message = "Logout successfully....."
+    };
+
+    return Ok(response);
+}
+    
 }
    

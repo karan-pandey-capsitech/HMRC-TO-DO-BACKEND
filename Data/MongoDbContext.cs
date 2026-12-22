@@ -11,8 +11,10 @@ public class MongoDbContext
         var database = client.GetDatabase(databaseName);
         Tasks = database.GetCollection<TaskItem>("tasks");
         Users = database.GetCollection<AppUser>("users");
+        RefreshTokens = database.GetCollection<RefreshToken>("refreshTokens");
     }
 
     public IMongoCollection<TaskItem> Tasks { get; }
     public IMongoCollection<AppUser> Users { get; }
+    public IMongoCollection<RefreshToken> RefreshTokens { get; }
 }
