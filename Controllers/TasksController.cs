@@ -6,10 +6,11 @@ using TeamTasks.Api.Dtos;
 using TeamTasks.Api.Models;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.AspNetCore.SignalR;
 using TeamTasks.Api.Hubs;
 using Microsoft.AspNetCore.OutputCaching;
+using System.Text.Json;
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
@@ -20,20 +21,20 @@ public class TasksController : ControllerBase
 
 {
 private readonly MongoDbContext _db;
-private readonly IMemoryCache _cache;
+private readonly IDistributedCache _distributedCache;
 private readonly IWebHostEnvironment _environment;
 private readonly IHubContext<NotificationHub> _hub;
 private readonly IOutputCacheStore _outputCache;
 
 public TasksController(
     MongoDbContext db,
-    IMemoryCache cache,
+    IDistributedCache distributedCache,
     IWebHostEnvironment environment,
     IHubContext<NotificationHub> hub,
     IOutputCacheStore outputCache)
 {
     _db = db;
-    _cache = cache;
+    _distributedCache = distributedCache;
     _environment = environment;
     _hub = hub;
     _outputCache = outputCache;
@@ -164,19 +165,24 @@ public async Task<ActionResult<PagedResponse<TaskResponse>>> GetAll(
 }
 
  [HttpGet("{id}")]
- [OutputCache(PolicyName = "Tasks")]
+[OutputCache(PolicyName = "Tasks")]
 public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationToken cancellationToken)
 {
     var cacheKey = $"task:{id}";
+    var cachedJson = await _distributedCache.GetStringAsync(cacheKey, cancellationToken);
 
-    if (_cache.TryGetValue(cacheKey, out TaskResponse? cachedResponse) && cachedResponse is not null)
+    if (!string.IsNullOrWhiteSpace(cachedJson))
     {
-        if (!IsAdmin() && cachedResponse.OwnerId != GetUserId())
+        var cachedResponse = JsonSerializer.Deserialize<TaskResponse>(cachedJson);
+        if (cachedResponse is not null)
         {
-            return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse { Message = "You cannot access this task." });
-        }
+            if (!IsAdmin() && cachedResponse.OwnerId != GetUserId())
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse { Message = "You cannot access this task." });
+            }
 
-        return Ok(cachedResponse);
+            return Ok(cachedResponse);
+        }
     }
 
     var task = await _db.Tasks
@@ -201,7 +207,14 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
         IsCompleted = task.IsCompleted
     };
 
-    _cache.Set(cacheKey, response, TimeSpan.FromSeconds(30));
+    await _distributedCache.SetStringAsync(
+        cacheKey,
+        JsonSerializer.Serialize(response),
+        new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30)
+        },
+        cancellationToken);
 
     return Ok(response);
 }
@@ -238,7 +251,7 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
             t => t.Id == id,
             task,
             cancellationToken: cancellationToken);
-           _cache.Remove($"task:{id}");
+           await _distributedCache.RemoveAsync($"task:{id}", cancellationToken);
            await _outputCache.EvictByTagAsync("tasks", cancellationToken);
            await _hub.Clients.All.SendAsync("TaskUpdated", task.Id, task.Title, cancellationToken);
         var response = new TaskResponse
@@ -286,7 +299,7 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
 
         await _db.Attachments.DeleteManyAsync(a => a.TaskId == id, cancellationToken);
         await _db.Tasks.DeleteOneAsync(t => t.Id == id, cancellationToken);
-        _cache.Remove($"task:{id}");
+        await _distributedCache.RemoveAsync($"task:{id}", cancellationToken);
         await _outputCache.EvictByTagAsync("tasks", cancellationToken);
         await _hub.Clients.All.SendAsync("TaskDeleted", id, cancellationToken);
         return NoContent();

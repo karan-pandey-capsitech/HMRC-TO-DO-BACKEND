@@ -117,7 +117,10 @@ builder.Services
 builder.Services.AddHealthChecks()
     .AddCheck<MongoDbHealthCheck>("mongodb");
 
-builder.Services.AddMemoryCache();
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = builder.Configuration["Redis:ConnectionString"];
+});
 builder.Services.AddSignalR();
 builder.Services.AddResponseCompression();
 builder.Services.AddOutputCache(options =>
