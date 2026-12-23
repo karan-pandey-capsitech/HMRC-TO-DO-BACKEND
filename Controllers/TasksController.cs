@@ -9,6 +9,7 @@ using System.Security.Claims;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.AspNetCore.SignalR;
 using TeamTasks.Api.Hubs;
+using Microsoft.AspNetCore.OutputCaching;
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
@@ -22,17 +23,20 @@ private readonly MongoDbContext _db;
 private readonly IMemoryCache _cache;
 private readonly IWebHostEnvironment _environment;
 private readonly IHubContext<NotificationHub> _hub;
+private readonly IOutputCacheStore _outputCache;
 
 public TasksController(
     MongoDbContext db,
     IMemoryCache cache,
     IWebHostEnvironment environment,
-    IHubContext<NotificationHub> hub)
+    IHubContext<NotificationHub> hub,
+    IOutputCacheStore outputCache)
 {
     _db = db;
     _cache = cache;
     _environment = environment;
     _hub = hub;
+    _outputCache = outputCache;
 }
     private string GetUserId()
     {
@@ -66,6 +70,7 @@ public TasksController(
             IsCompleted = false
         };
         await _db.Tasks.InsertOneAsync(task, cancellationToken: cancellationToken);
+        await _outputCache.EvictByTagAsync("tasks", cancellationToken);
         await _hub.Clients.All.SendAsync("TaskCreated", task.Id, task.Title, cancellationToken);     
         var response = new TaskResponse
         {
@@ -79,6 +84,7 @@ public TasksController(
     }
 
  [HttpGet]
+ [OutputCache(PolicyName = "Tasks")]
 public async Task<ActionResult<PagedResponse<TaskResponse>>> GetAll(
     [FromQuery] TaskQueryRequest query,
     CancellationToken cancellationToken)
@@ -158,6 +164,7 @@ public async Task<ActionResult<PagedResponse<TaskResponse>>> GetAll(
 }
 
  [HttpGet("{id}")]
+ [OutputCache(PolicyName = "Tasks")]
 public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationToken cancellationToken)
 {
     var cacheKey = $"task:{id}";
@@ -232,6 +239,7 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
             task,
             cancellationToken: cancellationToken);
            _cache.Remove($"task:{id}");
+           await _outputCache.EvictByTagAsync("tasks", cancellationToken);
            await _hub.Clients.All.SendAsync("TaskUpdated", task.Id, task.Title, cancellationToken);
         var response = new TaskResponse
         {
@@ -279,6 +287,7 @@ public async Task<ActionResult<TaskResponse>> GetById(string id, CancellationTok
         await _db.Attachments.DeleteManyAsync(a => a.TaskId == id, cancellationToken);
         await _db.Tasks.DeleteOneAsync(t => t.Id == id, cancellationToken);
         _cache.Remove($"task:{id}");
+        await _outputCache.EvictByTagAsync("tasks", cancellationToken);
         await _hub.Clients.All.SendAsync("TaskDeleted", id, cancellationToken);
         return NoContent();
     }

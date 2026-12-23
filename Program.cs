@@ -17,6 +17,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using TeamTasks.Api.Hubs;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((context, services, configuration) =>
@@ -118,6 +119,12 @@ builder.Services.AddHealthChecks()
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSignalR();
+builder.Services.AddResponseCompression();
+builder.Services.AddOutputCache(options =>
+{
+    options.AddBasePolicy(policy => policy.NoCache());
+    options.AddPolicy("Tasks", new AuthenticatedTasksOutputCachePolicy());
+});
 
     builder.Services.AddRateLimiter(options =>
 {
@@ -220,11 +227,13 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseResponseCompression();
 app.UseStaticFiles();
 app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseOutputCache();
 
 app.MapControllers();
 app.MapHub<NotificationHub>("/hubs/notifications");
