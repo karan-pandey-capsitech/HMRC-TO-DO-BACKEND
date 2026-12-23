@@ -29,7 +29,7 @@ public class AdminUsersController : ControllerBase
         var response = users.Select(user => new UserResponse
         {
             Id = user.Id,
-            Email = user.Email,
+            Email = user.Email ?? string.Empty,
             Role = user.Role,
             CreatedAt = user.CreatedAt
         }).ToList();

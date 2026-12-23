@@ -18,6 +18,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using TeamTasks.Api.Hubs;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((context, services, configuration) =>
@@ -34,10 +35,24 @@ if (string.IsNullOrWhiteSpace(mongoOptions.ConnectionString) || string.IsNullOrW
     throw new InvalidOperationException("Mongo settings are missing. Add them to appsettings.Secrets.json or environment variables.");
 }
 
+MongoIdentityMaps.Register();
 builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(mongoOptions.ConnectionString));
 builder.Services.AddSingleton<MongoDbContext>();
-builder.Services.AddSingleton<PasswordService>();
 builder.Services.AddSingleton<EmailService>();
+builder.Services.AddScoped<IdentityDataSeeder>();
+builder.Services
+    .AddIdentityCore<AppUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 6;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+    })
+    .AddRoles<AppRole>()
+    .AddUserStore<MongoUserStore>()
+    .AddRoleStore<MongoRoleStore>();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
 builder.Services.AddHttpClient();
@@ -196,31 +211,13 @@ await client.GetDatabase(mongoOptions.DatabaseName)
 app.Logger.LogInformation("MongoDB connection successful.");
 
 
-var mongo = app.Services.GetRequiredService<MongoDbContext>();
-var passwordService = app.Services.GetRequiredService<PasswordService>();
-var adminEmail = builder.Configuration["Admin:Email"]?.Trim().ToLowerInvariant();
-var adminPassword = builder.Configuration["Admin:Password"];
-
-if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
+using (var scope = app.Services.CreateScope())
 {
-    var existingAdmin = await mongo.Users
-        .Find(u => u.Email == adminEmail)
-        .FirstOrDefaultAsync();
-
-    if (existingAdmin == null)
-    {
-        var admin = new AppUser
-        {
-            Id = ObjectId.GenerateNewId().ToString(),
-            Email = adminEmail,
-            Role = "Admin",
-            CreatedAt = DateTime.UtcNow
-        };
-
-        admin.PasswordHash = passwordService.Hash(admin, adminPassword);
-        await mongo.Users.InsertOneAsync(admin);
-        app.Logger.LogInformation("Admin user created.");
-    }
+    var seeder = scope.ServiceProvider.GetRequiredService<IdentityDataSeeder>();
+    var adminEmail = builder.Configuration["Admin:Email"]?.Trim().ToLowerInvariant();
+    var adminPassword = builder.Configuration["Admin:Password"];
+    await seeder.SeedAsync(adminEmail, adminPassword);
+    app.Logger.LogInformation("ASP.NET Identity roles and users are ready.");
 }
 
 if (app.Environment.IsDevelopment())
