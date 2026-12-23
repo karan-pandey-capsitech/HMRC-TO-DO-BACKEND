@@ -1,39 +1,25 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MongoDB.Driver;
-using TeamTasks.Api.Data;
 using TeamTasks.Api.Dtos;
+using TeamTasks.Api.Services;
 
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
 [Route("api/admin/users")]
 [Authorize(Policy = "AdminOnly")]
-
 public class AdminUsersController : ControllerBase
 {
-    private readonly MongoDbContext _db;
+    private readonly IAdminUserService _users;
 
-    public AdminUsersController(MongoDbContext db)
+    public AdminUsersController(IAdminUserService users)
     {
-        _db = db;
+        _users = users;
     }
 
     [HttpGet]
     public async Task<ActionResult<List<UserResponse>>> GetAll(CancellationToken cancellationToken)
     {
-        var users = await _db.Users
-            .Find(_ => true)
-            .ToListAsync(cancellationToken);
-
-        var response = users.Select(user => new UserResponse
-        {
-            Id = user.Id,
-            Email = user.Email ?? string.Empty,
-            Role = user.Role,
-            CreatedAt = user.CreatedAt
-        }).ToList();
-
-        return Ok(response);
+        return Ok(await _users.GetAllAsync(cancellationToken));
     }
 }

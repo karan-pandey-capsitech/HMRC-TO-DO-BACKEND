@@ -17,8 +17,9 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using TeamTasks.Api.Hubs;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using TeamTasks.Api.Repositories;
+using TeamTasks.Api.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((context, services, configuration) =>
@@ -38,6 +39,17 @@ if (string.IsNullOrWhiteSpace(mongoOptions.ConnectionString) || string.IsNullOrW
 MongoIdentityMaps.Register();
 builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(mongoOptions.ConnectionString));
 builder.Services.AddSingleton<MongoDbContext>();
+builder.Services.AddSingleton<ITaskRepository, TaskRepository>();
+builder.Services.AddSingleton<IAttachmentRepository, AttachmentRepository>();
+builder.Services.AddSingleton<IRefreshTokenRepository, RefreshTokenRepository>();
+builder.Services.AddSingleton<IRevokedAccessTokenRepository, RevokedAccessTokenRepository>();
+builder.Services.AddSingleton<IUserRepository, UserRepository>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<IAttachmentService, AttachmentService>();
+builder.Services.AddScoped<ITaskService, TaskService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddSingleton<EmailService>();
 builder.Services.AddScoped<IdentityDataSeeder>();
 builder.Services
@@ -108,10 +120,8 @@ builder.Services
                     return;
                 }
 
-                var db = context.HttpContext.RequestServices.GetRequiredService<MongoDbContext>();
-                var revoked = await db.RevokedAccessTokens
-                    .Find(t => t.Jti == jti && t.ExpiresAt > DateTime.UtcNow)
-                    .AnyAsync();
+                var revokedTokens = context.HttpContext.RequestServices.GetRequiredService<IRevokedAccessTokenRepository>();
+                var revoked = await revokedTokens.IsRevokedAsync(jti, DateTime.UtcNow);
 
                 if (revoked)
                 {
@@ -203,6 +213,7 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build(); 
 
 app.UseSerilogRequestLogging();
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
     var client = app.Services.GetRequiredService<IMongoClient>();
 await client.GetDatabase(mongoOptions.DatabaseName)

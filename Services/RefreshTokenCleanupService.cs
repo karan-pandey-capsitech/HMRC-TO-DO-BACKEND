@@ -1,18 +1,20 @@
-using MongoDB.Driver;
-using TeamTasks.Api.Data;
+using TeamTasks.Api.Repositories;
 
 namespace TeamTasks.Api.Services;
 
 public class RefreshTokenCleanupService : BackgroundService
 {
-    private readonly MongoDbContext _db;
+    private readonly IRefreshTokenRepository _refreshTokens;
+    private readonly IRevokedAccessTokenRepository _revokedAccessTokens;
     private readonly ILogger<RefreshTokenCleanupService> _logger;
 
     public RefreshTokenCleanupService(
-        MongoDbContext db,
+        IRefreshTokenRepository refreshTokens,
+        IRevokedAccessTokenRepository revokedAccessTokens,
         ILogger<RefreshTokenCleanupService> logger)
     {
-        _db = db;
+        _refreshTokens = refreshTokens;
+        _revokedAccessTokens = revokedAccessTokens;
         _logger = logger;
     }
 
@@ -25,26 +27,16 @@ public class RefreshTokenCleanupService : BackgroundService
             try
             {
                 var now = DateTime.UtcNow;
-                var result = await _db.RefreshTokens.DeleteManyAsync(
-                    t => t.ExpiresAt <= now || t.RevokedAt != null,
-                    stoppingToken);
-
-                if (result.DeletedCount > 0)
+                var refreshCount = await _refreshTokens.DeleteExpiredOrRevokedAsync(now, stoppingToken);
+                if (refreshCount > 0)
                 {
-                    _logger.LogInformation(
-                        "Deleted {Count} expired or revoked refresh tokens.",
-                        result.DeletedCount);
+                    _logger.LogInformation("Deleted {Count} expired or revoked refresh tokens.", refreshCount);
                 }
 
-                var revokedAccessResult = await _db.RevokedAccessTokens.DeleteManyAsync(
-                    t => t.ExpiresAt <= now,
-                    stoppingToken);
-
-                if (revokedAccessResult.DeletedCount > 0)
+                var revokedCount = await _revokedAccessTokens.DeleteExpiredAsync(now, stoppingToken);
+                if (revokedCount > 0)
                 {
-                    _logger.LogInformation(
-                        "Deleted {Count} expired revoked access tokens.",
-                        revokedAccessResult.DeletedCount);
+                    _logger.LogInformation("Deleted {Count} expired revoked access tokens.", revokedCount);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
