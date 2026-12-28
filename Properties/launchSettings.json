@@ -21,3 +21,5 @@
     }
   }
 }
+// this file is only for local development. It sets the port, turns on Development mode,
+//  and does not auto-open a browser.

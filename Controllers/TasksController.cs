@@ -7,7 +7,7 @@ using TeamTasks.Api.Services;
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
-[Route("api/tasks")]
+[Route("api/tasks")]              
 [Authorize(Policy = "AuthenticatedUser")]
 public class TasksController : ControllerBase
 {

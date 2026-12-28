@@ -1,10 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
+<!-- Starts the project and says this is a web API project. The Web SDK adds ASP.NET Core defaults (hosting, static files, Kestrel, etc.). -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <!-- The app is built for .NET 8. You need the .NET 8 SDK/runtime to run it. -->
+
+
     <Nullable>enable</Nullable>
+    <!-- Turns on nullable reference types. The compiler warns if code might use null unsafely (for example string vs string?). -->
+
+
     <ImplicitUsings>enable</ImplicitUsings>
-  </PropertyGroup>
+   <!-- Automatically adds common using statements (System, System.Collections.Generic, Microsoft.AspNetCore, etc.), so files stay shorter./PropertyGroup> -->
 
   <ItemGroup>
     <Content Update="appsettings.Secrets.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
