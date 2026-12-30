@@ -21,7 +21,7 @@ public class DevEmailsController : ControllerBase
         _logger.LogInformation(
             "Fake inbox received email to {To}. Subject: {Subject}. Body: {Body}",
             request.To,
-            request.Subject,`
+            request.Subject,
             request.Body);
 
         return Ok(new { message = "Fake email accepted." });

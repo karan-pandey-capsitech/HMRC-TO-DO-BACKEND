@@ -21,7 +21,7 @@ public class AttachmentService : IAttachmentService
         ICurrentUserService currentUser,
         IWebHostEnvironment environment)
     {
-        _attachments = attachments;
+        _attachments = attachments;  
         _tasks = tasks;
         _currentUser = currentUser;
         _environment = environment;

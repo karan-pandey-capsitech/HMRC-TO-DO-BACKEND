@@ -32,7 +32,7 @@ public class TasksController : ControllerBase
         CancellationToken cancellationToken)
     {
         return Ok(await _tasks.GetAllAsync(query, cancellationToken));
-    }
+    }                  
 
     [HttpGet("{id}")]
     [OutputCache(PolicyName = "Tasks")]
